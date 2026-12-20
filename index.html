@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>عجلة الهدايا</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    background: radial-gradient(circle at 15% 15%, #1e1b4b, #060913 60%, #022c22 100%);
+    color: #fff; padding: 16px; overflow-x: hidden;
+    font-family: 'Segoe UI', Tahoma, sans-serif;
+  }
+  .orb {
+    position: fixed; border-radius: 50%; filter: blur(75px); opacity: 0.55;
+    z-index: 0; pointer-events: none; animation: float 8s ease-in-out infinite;
+  }
+  .orb-1 { width: 240px; height: 240px; background: #10b981; top: -40px; right: -40px; }
+  .orb-2 { width: 260px; height: 260px; background: #8b5cf6; bottom: -50px; left: -50px; animation-delay: -4s; }
+  @keyframes float { 0%,100%{transform:translate(0,0) scale(1)} 50%{transform:translate(20px,-20px) scale(1.08)} }
+
+  /* ============ GLASS SHELL ============ */
+  .glass-shell {
+    position: relative; z-index: 1; width: 100%; max-width: 400px;
+    padding: 18px 16px 18px; border-radius: 30px;
+    background: linear-gradient(160deg, rgba(255,255,255,0.16), rgba(255,255,255,0.04));
+    backdrop-filter: blur(24px) saturate(150%);
+    -webkit-backdrop-filter: blur(24px) saturate(150%);
+    border: 1px solid rgba(255,255,255,0.28);
+    box-shadow:
+      0 24px 60px rgba(0,0,0,0.6),
+      inset 0 1px 0 rgba(255,255,255,0.4),
+      inset 0 -1px 0 rgba(255,255,255,0.08);
+    text-align: center;
+  }
+  .glass-shell::before {
+    content: ""; position: absolute; inset: 0; border-radius: 30px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.18), transparent 40%);
+    pointer-events: none;
+  }
+
+  .top-pill {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px;
+    border-radius: 999px; background: rgba(16,185,129,0.18);
+    border: 1px solid rgba(16,185,129,0.5); font-size: 13px;
+    font-weight: bold; margin-bottom: 10px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25);
+  }
+  .top-pill span { color: #6ee7b7; }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  .subtitle { font-size: 12px; color: #d1d5db; line-height: 1.5; margin-bottom: 14px; min-height: 18px; }
+
+  /* ============ ADMIN STAGE ============ */
+  .admin-stage {
+    position: relative; height: 130px; margin-bottom: 12px;
+    display: flex; justify-content: center; align-items: flex-end;
+  }
+  .admin-desk {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 240px; height: 38px; border-radius: 14px 14px 8px 8px;
+    background: linear-gradient(180deg, rgba(255,255,255,0.2), rgba(255,255,255,0.06));
+    border: 1px solid rgba(255,255,255,0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 8px 20px rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: bold; color: #fde047; z-index: 2;
+  }
+  .admin-character {
+    position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%);
+    width: 140px; height: 160px; z-index: 3;
+    filter: drop-shadow(0 6px 12px rgba(0,0,0,0.7));
+  }
+  .admin-character svg { width: 100%; height: 100%; overflow: visible; }
+
+  .admin-speech {
+    position: absolute; bottom: 95px; right: 12px; max-width: 150px;
+    padding: 8px 12px; border-radius: 16px 16px 16px 4px;
+    background: linear-gradient(135deg, #fff, #f3f4f6); color: #111;
+    font-weight: bold; font-size: 12.5px; line-height: 1.35;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    opacity: 0; transform: scale(0.3) translateY(10px);
+    transition: all 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    z-index: 6; text-align: right;
+  }
+  .admin-speech.show { opacity: 1; transform: scale(1) translateY(0); }
+  .admin-speech::after {
+    content: ""; position: absolute; bottom: -8px; left: 24px;
+    border-top: 10px solid #f3f4f6;
+    border-left: 8px solid transparent; border-right: 8px solid transparent;
+  }
+
+  /* ============ WHEEL ============ */
+  .wheel-ring {
+    position: relative; width: min(290px, 76vw); height: min(290px, 76vw);
+    margin: 0 auto 12px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: conic-gradient(from 0deg, #10b981, #facc15, #8b5cf6, #06b6d4, #10b981);
+    padding: 7px;
+    box-shadow:
+      0 0 38px rgba(16,185,129,0.5),
+      0 0 18px rgba(139,92,246,0.4),
+      inset 0 0 20px rgba(0,0,0,0.4);
+  }
+  .wheel-ring.locked-chain::after {
+    content: "⛓️"; position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%) rotate(-20deg); font-size: 90px;
+    opacity: 0.85; z-index: 30; pointer-events: none;
+    filter: drop-shadow(0 0 10px rgba(0,0,0,0.8));
+  }
+  .wheel-ring.stopped { filter: grayscale(1) brightness(0.6); }
+  .wheel-inner {
+    position: relative; width: 100%; height: 100%; border-radius: 50%;
+    background: #090d16; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; box-shadow: inset 0 0 30px rgba(0,0,0,0.9);
+  }
+  .wheel-ring.stopped .wheel-inner::after {
+    content: "⛔ لا توجد مسابقة"; position: absolute; inset: 0;
+    background: rgba(220, 38, 38, 0.85); color: #fff; font-weight: 900;
+    font-size: 18px; display: flex; align-items: center; justify-content: center;
+    z-index: 25; border-radius: 50%; animation: pulseRed 1.5s infinite;
+  }
+  @keyframes pulseRed { 0%,100%{opacity:1} 50%{opacity:0.65} }
+
+  .pointer {
+    position: absolute; top: -10px; left: 50%; transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 14px solid transparent; border-right: 14px solid transparent;
+    border-top: 26px solid #facc15; z-index: 25;
+    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7));
+    animation: pointerPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes pointerPulse {
+    0%,100% { filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)) drop-shadow(0 0 6px rgba(250,204,21,0.7)); }
+    50% { filter: drop-shadow(0 4px 8px rgba(0,0,0,0.7)) drop-shadow(0 0 16px rgba(250,204,21,1)); }
+  }
+  canvas {
+    width: 100%; height: 100%; border-radius: 50%;
+    transition: transform 4.5s cubic-bezier(0.14, 0.86, 0.22, 1);
+    will-change: transform;
+  }
+  .center-btn {
+    position: absolute; width: 80px; height: 80px; border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.9);
+    background: radial-gradient(circle at 30% 30%, #34d399, #047857);
+    color: #fff; font-size: 16px; font-weight: 800; cursor: pointer;
+    z-index: 15;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.6), 0 0 16px rgba(52,211,153,0.6),
+                inset 0 2px 4px rgba(255,255,255,0.5), inset 0 -3px 6px rgba(0,0,0,0.3);
+    transition: transform 0.2s ease;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .center-btn:hover:not(:disabled) { transform: scale(1.07); }
+  .center-btn:active:not(:disabled) { transform: scale(0.95); }
+  .center-btn:disabled {
+    background: linear-gradient(135deg, #4b5563, #374151); cursor: not-allowed;
+    box-shadow: inset 0 2px 4px rgba(255,255,255,0.15);
+  }
+
+  /* ============ WINNER CARD ============ */
+  .winner-card {
+    position: relative; padding: 14px; border-radius: 18px;
+    background: linear-gradient(160deg, rgba(16,185,129,0.25), rgba(255,255,255,0.06));
+    border: 1px solid rgba(16,185,129,0.6);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.4), 0 8px 20px rgba(0,0,0,0.4);
+    margin-bottom: 10px; overflow: hidden;
+    opacity: 0; transform: translateY(15px) scale(0.95);
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  .winner-card.show { opacity: 1; transform: translateY(0) scale(1); }
+  .winner-card::before {
+    content: ""; position: absolute; inset: 0;
+    background: linear-gradient(135deg, transparent 40%, rgba(255,255,255,0.15) 50%, transparent 60%);
+    animation: shine 2.5s infinite; pointer-events: none;
+  }
+  @keyframes shine {
+    0% { transform: translateX(100%); }
+    100% { transform: translateX(-100%); }
+  }
+  .winner-label { font-size: 11px; color: #6ee7b7; font-weight: bold; margin-bottom: 4px; }
+  .winner-prize { font-size: 20px; font-weight: 900; color: #fff; margin-bottom: 8px;
+    text-shadow: 0 2px 8px rgba(16,185,129,0.8); }
+  .winner-info {
+    display: flex; justify-content: space-between; align-items: center;
+    padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.15);
+    font-size: 11.5px; color: #d1d5db;
+  }
+  .winner-info strong { color: #fff; }
+  .winner-info .winner-id { font-family: monospace; color: #fde047; font-size: 11px; }
+
+  .result-card {
+    padding: 12px 14px; border-radius: 14px;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.18);
+    font-size: 13px; line-height: 1.5; margin-bottom: 10px;
+    min-height: 42px; display: flex; align-items: center; justify-content: center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.15);
+  }
+
+  .actions { display: flex; gap: 8px; }
+  .glass-btn {
+    flex: 1; padding: 10px 8px; border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.12); color: #fff; font-size: 12px;
+    font-weight: bold; cursor: pointer; text-decoration: none;
+    transition: background 0.2s; display: inline-flex;
+    align-items: center; justify-content: center; gap: 4px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.2);
+  }
+  .glass-btn.primary {
+    background: linear-gradient(135deg, rgba(16,185,129,0.8), rgba(6,182,212,0.8));
+    border-color: rgba(16,185,129,0.6);
+  }
+  .glass-btn:hover { background: rgba(255,255,255,0.22); }
+
+  /* ============ 22 ENTRANCE ANIMATIONS ============ */
+  .adm-teleport { animation: adm-teleport 0.7s ease both; }
+  .adm-drop { animation: adm-drop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .adm-slide_r { animation: adm-slide_r 0.7s cubic-bezier(0.14, 0.86, 0.22, 1) both; }
+  .adm-slide_l { animation: adm-slide_l 0.7s cubic-bezier(0.14, 0.86, 0.22, 1) both; }
+  .adm-zoom { animation: adm-zoom 0.6s ease-out both; }
+  .adm-fade { animation: adm-fade 0.8s ease both; }
+  .adm-rotate { animation: adm-rotate 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .adm-flip { animation: adm-flip 0.8s ease both; }
+  .adm-smoke { animation: adm-smoke 1s ease-out both; }
+  .adm-lightning { animation: adm-lightning 0.9s ease both; }
+  .adm-portal { animation: adm-portal 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .adm-explosion { animation: adm-explosion 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .adm-shadow { animation: adm-shadow 0.8s ease-out both; }
+  .adm-bounce { animation: adm-bounce 1s ease both; }
+  .adm-swing { animation: adm-swing 0.9s ease both; transform-origin: top center; }
+  .adm-flipv { animation: adm-flipv 0.8s ease both; }
+  .adm-grow { animation: adm-grow 0.7s ease-out both; transform-origin: bottom; }
+  .adm-spiral { animation: adm-spiral 1s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .adm-pixelate { animation: adm-pixelate 0.8s steps(8) both; }
+  .adm-glitch { animation: adm-glitch 0.9s linear both; }
+  .adm-warp { animation: adm-warp 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  .adm-shockwave { animation: adm-shockwave 0.8s ease-out both; }
+
+  @keyframes adm-teleport { 0%{opacity:0;transform:scale(0.1)} 100%{opacity:1;transform:scale(1)} }
+  @keyframes adm-drop { 0%{opacity:0;transform:translateY(-500px)} 60%{transform:translateY(10px)} 80%{transform:translateY(-5px)} 100%{opacity:1;transform:translateY(0)} }
+  @keyframes adm-slide_r { 0%{opacity:0;transform:translateX(400px)} 100%{opacity:1;transform:translateX(0)} }
+  @keyframes adm-slide_l { 0%{opacity:0;transform:translateX(-400px)} 100%{opacity:1;transform:translateX(0)} }
+  @keyframes adm-zoom { 0%{opacity:0;transform:scale(3)} 100%{opacity:1;transform:scale(1)} }
+  @keyframes adm-fade { 0%{opacity:0} 100%{opacity:1} }
+  @keyframes adm-rotate { 0%{opacity:0;transform:rotate(-360deg) scale(0.5)} 100%{opacity:1;transform:rotate(0) scale(1)} }
+  @keyframes adm-flip { 0%{opacity:0;transform:rotateY(180deg)} 100%{opacity:1;transform:rotateY(0)} }
+  @keyframes adm-smoke { 0%{opacity:0;transform:scale(2);filter:blur(20px)} 100%{opacity:1;transform:scale(1);filter:blur(0)} }
+  @keyframes adm-lightning { 0%,100%{opacity:1;transform:scale(1)} 15%{opacity:0.2;transform:scale(1.1)} 25%{opacity:1} 35%{opacity:0.3} 45%{opacity:1;transform:scale(1.05)} 55%{opacity:0.4} 65%{opacity:1} }
+  @keyframes adm-portal { 0%{opacity:0;transform:translate(-200px,200px) scale(0.1) rotate(-180deg)} 100%{opacity:1;transform:translate(0,0) scale(1) rotate(0)} }
+  @keyframes adm-explosion { 0%{opacity:0;transform:scale(0)} 60%{opacity:1;transform:scale(1.3)} 80%{transform:scale(0.9)} 100%{opacity:1;transform:scale(1)} }
+  @keyframes adm-shadow { 0%{opacity:0;transform:translateY(100px) scale(0.8);filter:brightness(0)} 100%{opacity:1;transform:translateY(0) scale(1);filter:brightness(1)} }
+  @keyframes adm-bounce { 0%{opacity:0;transform:translateY(-300px)} 40%{opacity:1;transform:translateY(0)} 60%{transform:translateY(-40px)} 80%{transform:translateY(0)} 90%{transform:translateY(-15px)} 100%{transform:translateY(0)} }
+  @keyframes adm-swing { 0%{opacity:0;transform:rotate(-45deg)} 30%{opacity:1;transform:rotate(30deg)} 50%{transform:rotate(-20deg)} 70%{transform:rotate(10deg)} 100%{transform:rotate(0)} }
+  @keyframes adm-flipv { 0%{opacity:0;transform:rotateX(180deg)} 100%{opacity:1;transform:rotateX(0)} }
+  @keyframes adm-grow { 0%{opacity:0;transform:scaleY(0)} 100%{opacity:1;transform:scaleY(1)} }
+  @keyframes adm-spiral { 0%{opacity:0;transform:rotate(720deg) scale(0)} 100%{opacity:1;transform:rotate(0) scale(1)} }
+  @keyframes adm-pixelate { 0%{opacity:0;clip-path:inset(0 0 100% 0)} 50%{opacity:1;clip-path:inset(0 0 50% 0)} 100%{opacity:1;clip-path:inset(0 0 0 0)} }
+  @keyframes adm-glitch { 0%{opacity:0;transform:translateX(-50px);filter:hue-rotate(180deg)} 20%{opacity:1;transform:translateX(30px)} 40%{transform:translateX(-20px);filter:hue-rotate(90deg)} 60%{transform:translateX(15px)} 80%{transform:translateX(-5px);filter:hue-rotate(0)} 100%{opacity:1;transform:translateX(0)} }
+  @keyframes adm-warp { 0%{opacity:0;transform:skewX(60deg) scale(0.3)} 60%{transform:skewX(-10deg) scale(1.2)} 100%{opacity:1;transform:skewX(0) scale(1)} }
+  @keyframes adm-shockwave { 0%{opacity:0;transform:scale(5);filter:blur(30px)} 50%{opacity:1;transform:scale(0.8);filter:blur(5px)} 100%{opacity:1;transform:scale(1);filter:blur(0)} }
+</style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="glass-shell">
+    <div class="top-pill">🎟️ لفاتك: <span id="spinsCount">—</span></div>
+    <h1 id="pageTitle">عجلة الهدايا الملكية</h1>
+    <p id="pageSubtitle" class="subtitle">جاري التحميل...</p>
+
+    <!-- 🎩 ADMIN STAGE -->
+    <div class="admin-stage">
+      <div class="admin-desk">🎁 مكتب الجوائز</div>
+      <div class="admin-character" id="adminChar"></div>
+      <div class="admin-speech" id="adminSpeech">
+        <span id="adminSpeechText"></span>
+      </div>
+    </div>
+
+    <div class="wheel-ring" id="wheelRing">
+      <div class="pointer"></div>
+      <div class="wheel-inner">
+        <canvas id="wheelCanvas" width="340" height="340"></canvas>
+        <button id="spinBtn" class="center-btn" disabled>لف</button>
+      </div>
+    </div>
+
+    <!-- Winner card (hidden by default) -->
+    <div id="winnerCard" class="winner-card">
+      <div class="winner-label">🏆 مبروك!</div>
+      <div class="winner-prize" id="winnerPrize">—</div>
+      <div class="winner-info">
+        <span>👤 <strong id="winnerName">—</strong></span>
+        <span class="winner-id">ID: <span id="winnerId">—</span></span>
+      </div>
+    </div>
+
+    <div id="resultCard" class="result-card">اضغط على زر (لف) وجرب حظك!</div>
+
+    <div class="actions">
+      <button class="glass-btn primary" id="inviteBtn">👥 ادعي صاحبك</button>
+      <a id="channelBtn" class="glass-btn" href="#" target="_blank">📢 القناة</a>
+    </div>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  const tg = window.Telegram?.WebApp || null;
+  const haptic = (type, style) => {
+    try {
+      if (!tg) return;
+      if (type === "impact") tg.HapticFeedback.impactOccurred(style || "medium");
+      else if (type === "notify") tg.HapticFeedback.notificationOccurred(style || "success");
+    } catch (_) {}
+  };
+  if (tg) {
+    tg.ready();
+    try { tg.expand(); } catch (_) {}
+    try { tg.setHeaderColor?.("#060913"); } catch (_) {}
+  }
+
+  const user = tg?.initDataUnsafe?.user || null;
+
+  // ============ DOM ============
+  const canvas = document.getElementById("wheelCanvas");
+  const ctx = canvas.getContext("2d");
+  const spinBtn = document.getElementById("spinBtn");
+  const resultCard = document.getElementById("resultCard");
+  const spinsCount = document.getElementById("spinsCount");
+  const pageTitle = document.getElementById("pageTitle");
+  const pageSubtitle = document.getElementById("pageSubtitle");
+  const channelBtn = document.getElementById("channelBtn");
+  const inviteBtn = document.getElementById("inviteBtn");
+  const adminChar = document.getElementById("adminChar");
+  const adminSpeech = document.getElementById("adminSpeech");
+  const adminSpeechText = document.getElementById("adminSpeechText");
+  const winnerCard = document.getElementById("winnerCard");
+  const winnerPrize = document.getElementById("winnerPrize");
+  const winnerName = document.getElementById("winnerName");
+  const winnerId = document.getElementById("winnerId");
+  const wheelRing = document.getElementById("wheelRing");
+
+  // ============ STATE ============
+  const colors = ["#059669", "#312e81", "#0891b2", "#6d28d9", "#15803d", "#1e293b"];
+  let prizes = [];
+  let inviteLink = "";
+  let totalRot = 0;
+  let spinning = false;
+
+  // ============ 🎩 ADMIN CHARACTER SYSTEM ============
+  const HATS = {
+    fedora: (c) => `<path d="M65,92 Q100,78 135,92 L140,104 Q100,94 60,104 Z" fill="${c}" stroke="rgba(0,0,0,0.3)" stroke-width="1"/>
+      <path d="M78,90 Q100,72 122,90 L122,82 Q100,68 78,82 Z" fill="${c}"/>`,
+    crown: (c) => `<path d="M68,98 L68,70 L84,90 L100,64 L116,90 L132,70 L132,98 Z" fill="${c}"/>
+      <circle cx="100" cy="70" r="4" fill="#fde047"/><circle cx="82" cy="78" r="3" fill="#fde047"/><circle cx="118" cy="78" r="3" fill="#fde047"/>`,
+    hood: (c) => `<path d="M50,98 Q50,55 100,42 Q150,55 150,98 Q100,112 50,98 Z" fill="${c}"/>
+      <path d="M75,95 Q100,85 125,95 Q100,105 75,95 Z" fill="rgba(0,0,0,0.4)"/>`,
+    tophat: (c) => `<rect x="72" y="60" width="56" height="38" rx="2" fill="${c}"/>
+      <rect x="62" y="92" width="76" height="8" rx="2" fill="${c}"/>
+      <rect x="72" y="70" width="56" height="6" fill="rgba(0,0,0,0.3)"/>`,
+    wizard: (c) => `<path d="M100,32 L68,98 Q100,88 132,98 Z" fill="${c}"/>
+      <path d="M100,32 L90,98 Q100,88 110,98 Z" fill="rgba(255,255,255,0.15)"/>
+      <circle cx="100" cy="34" r="5" fill="#fde047"/>`,
+  };
+
+  const WEAPONS = {
+    pistol: (c) => `<g transform="translate(135,185)">
+      <rect x="0" y="0" width="32" height="11" rx="2" fill="#2a2a2a" stroke="#555" stroke-width="1"/>
+      <rect x="26" y="0" width="6" height="22" fill="#2a2a2a" stroke="#555" stroke-width="1"/>
+      <rect x="0" y="3" width="12" height="4" fill="${c}"/></g>`,
+    sword: (c) => `<g transform="translate(145,140)">
+      <rect x="0" y="0" width="6" height="52" fill="#d1d5db" stroke="#9ca3af" stroke-width="1"/>
+      <rect x="-5" y="48" width="16" height="5" fill="${c}"/>
+      <rect x="0" y="53" width="6" height="14" fill="#92400e"/></g>`,
+    staff: (c) => `<g transform="translate(148,130)">
+      <rect x="-2" y="0" width="5" height="85" fill="${c}"/>
+      <circle cx="0" cy="-6" r="10" fill="#fde047" stroke="#f59e0b" stroke-width="2"/>
+      <circle cx="0" cy="-6" r="4" fill="#fff"/></g>`,rifle: (c) => `<g transform="translate(130,185)">
+      <rect x="0" y="0" width="48" height="7" fill="#2a2a2a" stroke="#555" stroke-width="1"/>
+      <rect x="42" y="0" width="8" height="22" fill="#2a2a2a" stroke="#555" stroke-width="1"/>
+      <rect x="0" y="0" width="14" height="3" fill="${c}"/></g>`,
+    wand: (c) => `<g transform="translate(148,150)">
+      <rect x="-2" y="0" width="4" height="42" fill="${c}"/>
+      <circle cx="0" cy="-4" r="7" fill="#fde047"/>
+      <circle cx="0" cy="-4" r="3" fill="#fff"/>
+      <path d="M-12,-4 L12,-4 M0,-16 L0,8" stroke="#fde047" stroke-width="1.5" opacity="0.7"/></g>`,
+  };
+
+  const EYE_STYLES = {
+    normal: `<circle cx="86" cy="128" r="5" fill="#111"/><circle cx="114" cy="128" r="5" fill="#111"/>`,
+    angry: `<path d="M78,122 L94,128 M106,128 L122,122" stroke="#111" stroke-width="3"/>
+      <circle cx="86" cy="130" r="4" fill="#111"/><circle cx="114" cy="130" r="4" fill="#111"/>`,
+    evil: `<circle cx="86" cy="128" r="6" fill="#dc2626"/><circle cx="114" cy="128" r="6" fill="#dc2626"/>
+      <circle cx="86" cy="128" r="2" fill="#fff"/><circle cx="114" cy="128" r="2" fill="#fff"/>`,
+    cool: `<rect x="76" y="124" width="20" height="10" rx="2" fill="#111"/>
+      <rect x="104" y="124" width="20" height="10" rx="2" fill="#111"/>
+      <rect x="96" y="127" width="8" height="3" fill="#111"/>
+      <rect x="78" y="126" width="6" height="2" fill="#fff" opacity="0.6"/>`,
+  };
+
+  const COLOR_PALETTE = ["#8b5cf6", "#10b981", "#f59e0b", "#ef4444", "#06b6d4"];
+  const ENTRANCES = ["teleport","drop","slide_r","slide_l","zoom","fade","rotate","flip",
+    "smoke","lightning","portal","explosion","shadow","bounce","swing","flipv",
+    "grow","spiral","pixelate","glitch","warp","shockwave"];
+
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+  function randomAdminConfig() {
+    return {
+      hat: pick(Object.keys(HATS)),
+      weapon: pick(Object.keys(WEAPONS)),
+      color: pick(COLOR_PALETTE),
+      eyes: pick(Object.keys(EYE_STYLES)),
+      entrance: pick(ENTRANCES),
+    };
+  }
+
+  function renderAdmin(cfg) {
+    return `<div class="adm-${cfg.entrance}" style="width:100%;height:100%;">
+      <svg viewBox="0 0 200 300" style="width:100%;height:100%;">
+        <ellipse cx="100" cy="285" rx="60" ry="10" fill="rgba(0,0,0,0.5)"/>
+        <path d="M65,235 L65,280 L90,280 L90,235 Z" fill="#1f2937"/>
+        <path d="M110,235 L110,280 L135,280 L135,235 Z" fill="#1f2937"/>
+        <path d="M50,180 Q50,155 75,155 L125,155 Q150,155 150,180 L150,240 Q150,250 140,250 L60,250 Q50,250 50,240 Z" fill="${cfg.color}" stroke="rgba(0,0,0,0.3)" stroke-width="2"/>
+        <rect x="55" y="230" width="90" height="8" fill="#111"/>
+        <rect x="94" y="229" width="12" height="10" fill="#fde047"/>
+        <path d="M50,180 Q35,185 35,210 L35,235 Q35,245 45,245 L55,245 L55,205 Z" fill="${cfg.color}" stroke="rgba(0,0,0,0.3)" stroke-width="1"/>
+        <path d="M150,180 Q165,185 165,210 L165,235 Q165,245 155,245 L145,245 L145,205 Z" fill="${cfg.color}" stroke="rgba(0,0,0,0.3)" stroke-width="1"/>
+        <circle cx="48" cy="242" r="7" fill="#f4d0a8"/>
+        <circle cx="152" cy="242" r="7" fill="#f4d0a8"/>
+        <circle cx="100" cy="130" r="45" fill="#f4d0a8" stroke="rgba(0,0,0,0.15)" stroke-width="1"/>
+        ${EYE_STYLES[cfg.eyes]}
+        <path d="M85,148 Q100,158 115,148" stroke="#111" stroke-width="3" fill="none" stroke-linecap="round"/>
+        ${HATS[cfg.hat](cfg.color)}
+        ${WEAPONS[cfg.weapon](cfg.color)}
+      </svg>
+    </div>`;
+  }
+
+  function spawnAdmin() {
+    const cfg = randomAdminConfig();
+    adminChar.innerHTML = renderAdmin(cfg);
+  }
+
+  function adminSay(text) {
+    adminSpeechText.textContent = text;
+    adminSpeech.classList.add("show");
+    setTimeout(() => adminSpeech.classList.remove("show"), 5000);
+  }
+
+  function drawWheel(list) {
+    const c = canvas.width / 2;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (!list.length) return;
+    const arc = (2 * Math.PI) / list.length;
+
+    list.forEach((name, i) => {
+      const start = i * arc;
+      ctx.beginPath();
+      ctx.moveTo(c, c);
+      ctx.arc(c, c, c, start, start + arc);
+      ctx.closePath();
+      ctx.fillStyle = colors[i % colors.length];
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,0.3)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.save();
+      ctx.translate(c, c);
+      ctx.rotate(start + arc / 2);
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 13px Tahoma";
+      const label = String(name);
+      if (label.length > 15) {
+        const mid = Math.ceil(label.length / 2);
+        ctx.fillText(label.slice(0, mid), c - 16, -8);
+        ctx.fillText(label.slice(mid), c - 16, 8);
+      } else {
+        ctx.fillText(label, c - 16, 0);
+      }
+      ctx.restore();
+    });
+
+    const bulbs = 16;
+    for (let b = 0; b < bulbs; b++) {
+      const ang = (b * 2 * Math.PI) / bulbs;
+      const bx = c + (c - 6) * Math.cos(ang);
+      const by = c + (c - 6) * Math.sin(ang);
+      ctx.beginPath();
+      ctx.arc(bx, by, 3, 0, 2 * Math.PI);
+      ctx.fillStyle = b % 2 === 0 ? "#fde047" : "#ffffff";
+      ctx.fill();
+    }
+  }
+
+  async function apiState() {
+    if (!user) return null;
+    const params = new URLSearchParams({
+      user_id: user.id,
+      username: user.username || "",
+      full_name: [user.first_name, user.last_name].filter(Boolean).join(" ")
+    });
+    const r = await fetch(`/api/state?${params}`);
+    if (!r.ok) throw new Error("state fail");
+    return r.json();
+  }
+
+  async function apiSpin() {
+    if (!user) return null;
+    const r = await fetch("/api/spin", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_id: user.id,
+        username: user.username || "",
+        full_name: [user.first_name, user.last_name].filter(Boolean).join(" ")
+      })
+    });
+    if (!r.ok) throw new Error("spin fail");
+    return r.json();
+  }
+
+  function renderState(data) {
+    pageTitle.textContent = data.title || "عجلة الهدايا";
+    pageSubtitle.textContent = data.subtitle || "";
+    spinsCount.textContent = data.remaining ?? 0;
+    inviteLink = data.ref_link || "";
+    channelBtn.href = data.channel_url || "#";
+    prizes = Array.isArray(data.prizes) ? data.prizes : [];
+    drawWheel(prizes);
+
+    wheelRing.classList.remove("stopped", "locked-chain");
+    if (data.lock_state === "stopped") {
+      wheelRing.classList.add("stopped");
+      spinBtn.disabled = true;
+    } else if (data.lock_state === "password") {
+      wheelRing.classList.add("locked-chain");
+      spinBtn.disabled = true;
+    } else if (data.lock_state === "open") {
+      spinBtn.disabled = false;
+    } else {
+      spinBtn.disabled = true;
+    }
+
+    if (data.locked_reason) resultCard.textContent = data.locked_reason;
+  }
+
+  async function refreshState() {
+    if (!user) {
+      renderState({
+        title: "عجلة الهدايا الملكية",
+        subtitle: "لف العجلة واكسب هدية 🎁",
+        remaining: 3,
+        channel_url: "https://t.me/",
+        ref_link: "https://t.me/",
+        prizes: ["🎁 جائزة غامضة", "💎 100 نقطة", "🎫 لفة إضافية", "🏆 جائزة كبرى", "⭐ 50 نقطة"],
+        lock_state: "open",
+        locked_reason: ""
+      });
+      return;
+    }
+    try {
+      renderState(await apiState());
+    } catch (err) {
+      resultCard.textContent = "⚠️ حصل خطأ في الاتصال";
+    }
+  }
+
+  async function spinWheel() {
+    if (spinning) return;
+    if (!prizes.length) { resultCard.textContent = "⚠️ العجلة مش جاهزة"; return; }
+
+    spinning = true;
+    spinBtn.disabled = true;
+    spinBtn.textContent = "⏳";
+    resultCard.textContent = "العجلة بتلف...";
+    winnerCard.classList.remove("show");
+    haptic("impact", "medium");
+
+    spawnAdmin();
+
+    let data;
+    try {
+      if (!user) {
+        await new Promise(r => setTimeout(r, 300));
+        const idx = Math.floor(Math.random() * prizes.length);
+        data = {
+          ok: true, index: idx, prize: prizes[idx],
+          winner: { id: "12345", name: "مستخدم تجريبي", username: "demo" }
+        };
+      } else {
+        data = await apiSpin();
+      }
+    } catch (err) {
+      resultCard.textContent = "⚠️ حصل خطأ";
+      spinBtn.disabled = false;
+      spinBtn.textContent = "لف";
+      spinning = false;
+      return;
+    }
+
+    if (!data || !data.ok) {
+      resultCard.textContent = data?.error || "⚠️ مش قادر تلف";
+      refreshState();
+      spinBtn.textContent = "لف";
+      spinning = false;
+      return;
+    }
+
+    const slice = 360 / prizes.length;
+    const center = (data.index * slice) + (slice / 2);
+    const target = (270 - center + 360) % 360;
+    totalRot += (7 * 360) + target - (totalRot % 360);
+    canvas.style.transform = `rotate(${totalRot}deg)`;
+
+    setTimeout(() => {
+      haptic("notify", "success");
+      adminSay(`🎉 مبروك! كسبت ${data.prize}`);
+
+      winnerPrize.textContent = data.prize;
+      const w = data.winner || { name: "—", id: "—" };
+      winnerName.textContent = w.name || "—";
+      winnerId.textContent = w.id || "—";
+      winnerCard.classList.add("show");
+      resultCard.textContent = "🎊 مبروك! راجع بطاقة الفائز فوق.";
+
+      spinBtn.textContent = "لف";
+      spinning = false;
+      refreshState();
+    }, 4700);
+  }
+
+  async function copyInvite() {
+    if (!inviteLink) return;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      resultCard.textContent = "✅ تم نسخ رابط الدعوة!";
+      haptic("notify", "success");
+    } catch (e) {
+      resultCard.textContent = "⚠️ مش قادر أنسخ الرابط";
+    }
+  }
+
+  spinBtn.addEventListener("click", spinWheel);
+  inviteBtn.addEventListener("click", copyInvite);
+
+  spawnAdmin();
+  refreshState();
+})();
+</script>
+</body>
+</html>
